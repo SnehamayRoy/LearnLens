@@ -1,0 +1,40 @@
+# LearnLens Backend Dependencies
+# Install: pip install -r requirements.txt
+
+# ── Core API framework ──────────────────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+python-multipart==0.0.9          # file uploads
+pydantic==2.7.1
+
+# ── LLM ────────────────────────────────────────────────────────
+anthropic>=0.28.0
+
+# ── Vector store ───────────────────────────────────────────────
+chromadb==0.5.3
+
+# ── Embeddings (choose one) ─────────────────────────────────────
+# Option A: OpenAI embeddings (requires OPENAI_API_KEY)
+openai>=1.30.0
+
+# Option B: local embeddings fallback (no API key needed)
+sentence-transformers==3.0.0
+
+# ── PDF parsing ─────────────────────────────────────────────────
+PyMuPDF==1.24.5                  # fast, accurate PDF text extraction
+pdfminer.six==20221105           # fallback PDF parser
+
+# ── Web scraping ────────────────────────────────────────────────
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.2.2                      # fast HTML parser for BS4
+
+# ── Audio / video transcription ─────────────────────────────────
+yt-dlp==2024.5.27                # download YouTube / video audio
+openai-whisper==20231117         # local Whisper transcription
+# Note: Whisper also needs: pip install torch (CPU version is fine)
+# torch==2.3.0                   # uncomment if not already installed
+
+# ── Utilities ──────────────────────────────────────────────────
+python-dotenv==1.0.1             # load .env files
+httpx==0.27.0                    # async HTTP client

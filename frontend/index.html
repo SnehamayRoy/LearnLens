@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LearnLens – AI Study Assistant</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,500;0,700;1,300&family=DM+Sans:wght@300;400;500&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0e0f14;
+  --surface: #16181f;
+  --surface2: #1e2029;
+  --surface3: #252733;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #eeeef0;
+  --muted: #8a8b96;
+  --accent: #7c6af7;
+  --accent2: #a78bfa;
+  --gold: #f0c060;
+  --green: #4ade80;
+  --red: #f87171;
+  --cyan: #22d3ee;
+  --fd: 'Fraunces', serif;
+  --fb: 'DM Sans', sans-serif;
+  --r: 12px; --rsm: 8px;
+}
+
+body { font-family: var(--fb); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.6; }
+
+/* ── Layout ── */
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+.header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.logo { font-family: var(--fd); font-size: 22px; font-weight: 700; background: linear-gradient(135deg, var(--accent2), var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.logo-tag { font-size: 11px; color: var(--muted); background: var(--surface3); border: 1px solid var(--border2); padding: 2px 8px; border-radius: 20px; }
+.nav { margin-left: auto; display: flex; gap: 4px; }
+.nav-btn { background: none; border: 1px solid transparent; color: var(--muted); padding: 6px 14px; border-radius: var(--rsm); cursor: pointer; font-family: var(--fb); font-size: 13px; transition: all .2s; }
+.nav-btn:hover { color: var(--text); background: var(--surface3); }
+.nav-btn.active { color: var(--accent2); background: rgba(124,106,247,.12); border-color: rgba(124,106,247,.3); }
+
+.page { display: none; flex: 1; }
+.page.active { display: flex; flex-direction: column; }
+
+/* ── Ingest ── */
+.ingest-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; gap: 28px; max-width: 700px; margin: 0 auto; width: 100%; }
+.hero-title { font-family: var(--fd); font-size: 38px; font-weight: 700; text-align: center; line-height: 1.15; letter-spacing: -1px; }
+.hero-title em { font-style: italic; color: var(--accent2); }
+.hero-sub { color: var(--muted); text-align: center; font-size: 15px; max-width: 480px; }
+.ingest-card { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--r); padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+
+/* Content type grid */
+.type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.type-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--rsm); cursor: pointer; font-family: var(--fb); color: var(--muted); font-size: 12px; transition: all .18s; }
+.type-btn:hover { border-color: var(--border2); color: var(--text); }
+.type-btn.active { border-color: var(--accent); color: var(--accent2); background: rgba(124,106,247,.1); }
+.type-icon { font-size: 22px; }
+
+/* Upload zone */
+.upload-zone { border: 2px dashed var(--border2); border-radius: var(--rsm); padding: 28px; text-align: center; cursor: pointer; transition: all .2s; color: var(--muted); font-size: 13px; }
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); color: var(--accent2); background: rgba(124,106,247,.05); }
+.upload-zone input { display: none; }
+
+.inp-row { display: flex; gap: 10px; }
+.inp { flex: 1; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--rsm); color: var(--text); font-family: var(--fb); font-size: 14px; padding: 11px 14px; outline: none; transition: border-color .2s; }
+.inp:focus { border-color: var(--accent); }
+.inp::placeholder { color: var(--muted); }
+.label { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .5px; margin-bottom: 8px; display: block; }
+
+.btn { background: var(--accent); color: #fff; border: none; border-radius: var(--rsm); padding: 11px 22px; cursor: pointer; font-family: var(--fb); font-size: 14px; font-weight: 500; transition: all .18s; white-space: nowrap; }
+.btn:hover { background: var(--accent2); transform: translateY(-1px); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.btn-ghost { background: none; border: 1px solid var(--border2); border-radius: var(--rsm); padding: 9px 18px; cursor: pointer; font-family: var(--fb); font-size: 14px; color: var(--muted); transition: all .18s; }
+.btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+
+/* Status */
+.status-bar { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--rsm); padding: 14px 18px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--surface3); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--muted); cursor: pointer; transition: all .15s; }
+.chip:hover { color: var(--text); border-color: var(--accent2); }
+
+/* ── Results ── */
+.results-wrap { flex: 1; display: grid; grid-template-columns: 280px 1fr; overflow: hidden; height: calc(100vh - 57px); }
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.sidebar-title { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: .8px; text-transform: uppercase; }
+.topic-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.topic-item { padding: 8px 12px; border-radius: var(--rsm); font-size: 13px; color: var(--muted); cursor: pointer; border: 1px solid transparent; transition: all .15s; display: flex; align-items: center; gap: 8px; }
+.topic-item:hover { color: var(--text); background: var(--surface2); }
+.topic-item.active { color: var(--accent2); background: rgba(124,106,247,.1); border-color: rgba(124,106,247,.2); }
+.topic-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+.res-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--rsm); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.res-title { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.3; }
+.res-meta { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; }
+.badge-video { background: rgba(240,192,96,.15); color: var(--gold); }
+.badge-article { background: rgba(34,211,238,.12); color: var(--cyan); }
+.badge-course { background: rgba(74,222,128,.12); color: var(--green); }
+
+.main-content { overflow-y: auto; padding: 28px; display: flex; flex-direction: column; gap: 24px; }
+.content-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.sec-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.sec-title { font-family: var(--fd); font-size: 15px; font-weight: 500; }
+.sec-body { padding: 20px; }
+.summary-text { font-size: 15px; line-height: 1.8; }
+.key-points { display: flex; flex-direction: column; gap: 10px; }
+.key-point { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--surface2); border-radius: var(--rsm); border: 1px solid var(--border); }
+.kp-num { width: 22px; height: 22px; border-radius: 50%; background: rgba(124,106,247,.2); color: var(--accent2); font-size: 11px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+.kp-text { font-size: 14px; line-height: 1.6; }
+
+/* ── Quiz ── */
+.quiz-wrap { flex: 1; max-width: 700px; margin: 0 auto; padding: 32px 24px; width: 100%; display: flex; flex-direction: column; gap: 24px; }
+.quiz-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.progress-bar { height: 4px; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan)); border-radius: 2px; transition: width .4s; }
+.score-badge { font-size: 13px; color: var(--accent2); background: rgba(124,106,247,.1); border: 1px solid rgba(124,106,247,.25); padding: 4px 12px; border-radius: 20px; }
+.quiz-card { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--r); padding: 28px; display: flex; flex-direction: column; gap: 22px; }
+.quiz-q { font-family: var(--fd); font-size: 20px; font-weight: 500; line-height: 1.4; }
+.options { display: flex; flex-direction: column; gap: 10px; }
+.opt { background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--rsm); padding: 14px 16px; cursor: pointer; text-align: left; font-family: var(--fb); font-size: 14px; color: var(--text); transition: all .18s; display: flex; align-items: center; gap: 12px; }
+.opt:hover:not(.disabled) { border-color: var(--accent); background: rgba(124,106,247,.07); }
+.opt.correct { border-color: var(--green); background: rgba(74,222,128,.1); }
+.opt.wrong { border-color: var(--red); background: rgba(248,113,113,.1); }
+.opt.disabled { cursor: not-allowed; }
+.opt-letter { width: 26px; height: 26px; border: 1px solid var(--border2); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--muted); flex-shrink: 0; background: var(--surface3); }
+.opt.correct .opt-letter { border-color: var(--green); color: var(--green); }
+.opt.wrong .opt-letter { border-color: var(--red); color: var(--red); }
+.feedback-box { border-radius: var(--rsm); padding: 14px 16px; font-size: 14px; line-height: 1.6; display: none; gap: 10px; align-items: flex-start; }
+.feedback-box.show { display: flex; }
+.feedback-box.ok { background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.25); }
+.feedback-box.bad { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.25); }
+.quiz-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.quiz-results { display: none; flex-direction: column; align-items: center; gap: 24px; padding: 40px; text-align: center; }
+.quiz-results.show { display: flex; }
+.score-ring { width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--border2); display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface2); }
+.score-num { font-family: var(--fd); font-size: 36px; font-weight: 700; color: var(--accent2); }
+
+/* ── Chat ── */
+.chat-wrap { flex: 1; display: flex; flex-direction: column; height: calc(100vh - 57px); max-width: 760px; margin: 0 auto; width: 100%; }
+.chat-msgs { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.chat-msg { display: flex; gap: 12px; align-items: flex-start; animation: fadeUp .25s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.chat-msg.user { flex-direction: row-reverse; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; font-weight: 500; }
+.avatar.ai { background: rgba(124,106,247,.2); color: var(--accent2); border: 1px solid rgba(124,106,247,.3); }
+.avatar.me { background: rgba(34,211,238,.15); color: var(--cyan); border: 1px solid rgba(34,211,238,.25); }
+.bubble { max-width: 78%; padding: 12px 16px; border-radius: var(--rsm); font-size: 14px; line-height: 1.7; }
+.chat-msg.ai .bubble { background: var(--surface); border: 1px solid var(--border2); }
+.chat-msg.user .bubble { background: rgba(124,106,247,.15); border: 1px solid rgba(124,106,247,.25); }
+.chat-footer { border-top: 1px solid var(--border); background: var(--surface); }
+.chat-suggs { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px 0; }
+.sugg { background: var(--surface2); border: 1px solid var(--border2); border-radius: 20px; padding: 6px 14px; font-size: 12px; color: var(--muted); cursor: pointer; font-family: var(--fb); transition: all .15s; }
+.sugg:hover { color: var(--text); border-color: var(--accent); }
+.chat-input-row { display: flex; gap: 10px; align-items: flex-end; padding: 14px 20px; }
+.chat-inp { flex: 1; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--rsm); color: var(--text); font-family: var(--fb); font-size: 14px; padding: 11px 14px; outline: none; resize: none; min-height: 44px; max-height: 120px; transition: border-color .2s; line-height: 1.5; }
+.chat-inp:focus { border-color: var(--accent); }
+.chat-inp::placeholder { color: var(--muted); }
+.send-btn { width: 44px; height: 44px; background: var(--accent); border: none; border-radius: var(--rsm); cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; flex-shrink: 0; transition: all .18s; }
+.send-btn:hover { background: var(--accent2); }
+.send-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── Empty state ── */
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); text-align: center; padding: 40px; }
+.empty-icon { font-size: 40px; opacity: .5; }
+.empty-title { font-family: var(--fd); font-size: 18px; color: var(--text); font-weight: 500; }
+.empty-sub { font-size: 14px; max-width: 340px; line-height: 1.6; }
+
+/* ── Dots loader ── */
+.dots span { display: inline-block; width: 6px; height: 6px; background: var(--muted); border-radius: 50%; animation: blink 1.2s infinite; margin: 0 2px; }
+.dots span:nth-child(2) { animation-delay: .2s; }
+.dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">LearnLens</div>
+  <div class="logo-tag">AI Study Assistant</div>
+  <nav class="nav">
+    <button class="nav-btn active" data-page="ingest">Ingest</button>
+    <button class="nav-btn" data-page="results">Summary</button>
+    <button class="nav-btn" data-page="quiz">Quiz</button>
+    <button class="nav-btn" data-page="chat">Chat</button>
+  </nav>
+</div>
+
+<!-- INGEST PAGE -->
+<div class="page active" id="page-ingest">
+  <div class="ingest-wrap">
+    <div>
+      <div class="hero-title">Learn <em>anything,</em><br>from anywhere.</div>
+      <div style="height:10px"></div>
+      <div class="hero-sub">Upload a PDF, paste a YouTube link, or type a topic. LearnLens reads it, summarizes it, quizzes you, and chats with you about it.</div>
+    </div>
+
+    <div class="ingest-card">
+      <!-- Content type selector -->
+      <div>
+        <span class="label">Content type</span>
+        <div class="type-grid" id="type-grid">
+          <button class="type-btn active" data-type="pdf"><span class="type-icon">📄</span>PDF</button>
+          <button class="type-btn" data-type="video"><span class="type-icon">🎬</span>Video</button>
+          <button class="type-btn" data-type="audio"><span class="type-icon">🎧</span>Audio</button>
+          <button class="type-btn" data-type="image"><span class="type-icon">🖼️</span>Image</button>
+          <button class="type-btn" data-type="zip"><span class="type-icon">🗜️</span>ZIP</button>
+          <button class="type-btn" data-type="article"><span class="type-icon">📰</span>Article</button>
+          <button class="type-btn" data-type="topic"><span class="type-icon">💡</span>Topic</button>
+        </div>
+      </div>
+
+      <!-- File upload zone (shown for pdf/audio/video) -->
+      <div id="upload-zone-wrap">
+        <span class="label" id="upload-label">Upload file</span>
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="handleDrop(event)">
+          <input type="file" id="file-input" accept=".pdf,.mp3,.mp4,.wav,.m4a,.webm,.png,.jpg,.jpeg,.webp,.gif,.zip" onchange="handleFileSelect(this)">
+          <div id="upload-text">
+            <div style="font-size:28px;margin-bottom:8px">📂</div>
+            <div>Drag & drop or click to upload</div>
+            <div style="font-size:11px;margin-top:4px">PDF, MP3, MP4, WAV, images, ZIP supported</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- URL / topic input -->
+      <div>
+        <span class="label" id="url-label">Or paste a URL / type a topic</span>
+        <div class="inp-row">
+          <input class="inp" id="url-inp" placeholder="https://... or topic name" onkeydown="if(event.key==='Enter') startIngest()">
+          <button class="btn" id="analyze-btn" onclick="startIngest()">Analyze →</button>
+        </div>
+      </div>
+
+      <!-- Status -->
+      <div id="status-area" style="display:none">
+        <div class="status-bar">
+          <div class="spinner" id="status-spinner"></div>
+          <div id="status-text" style="color:var(--muted)">Processing…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Example chips -->
+    <div class="chips">
+      <span class="label" style="width:100%;margin-bottom:0">Examples:</span>
+      <span class="chip" onclick="quickTopic('Machine learning fundamentals')">Machine learning</span>
+      <span class="chip" onclick="quickTopic('Quantum computing explained')">Quantum computing</span>
+      <span class="chip" onclick="quickTopic('The French Revolution causes and effects')">French Revolution</span>
+      <span class="chip" onclick="quickTopic('CRISPR gene editing technology')">CRISPR</span>
+      <span class="chip" onclick="quickTopic('How neural networks work')">Neural networks</span>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS PAGE -->
+<div class="page" id="page-results">
+  <div id="results-inner" style="display:flex;flex:1">
+    <div class="empty"><div class="empty-icon">📚</div><div class="empty-title">Nothing analyzed yet</div><div class="empty-sub">Go to Ingest, upload a file or enter a topic.</div></div>
+  </div>
+</div>
+
+<!-- QUIZ PAGE -->
+<div class="page" id="page-quiz">
+  <div id="quiz-inner" style="flex:1;display:flex">
+    <div class="empty"><div class="empty-icon">🧠</div><div class="empty-title">No quiz yet</div><div class="empty-sub">Analyze content first, then come back to test your knowledge.</div></div>
+  </div>
+</div>
+
+<!-- CHAT PAGE -->
+<div class="page" id="page-chat">
+  <div class="chat-wrap">
+    <div class="chat-msgs" id="chat-msgs">
+      <div class="chat-msg ai">
+        <div class="avatar ai">LL</div>
+        <div class="bubble">👋 Hi! Analyze some content first, then I can answer your questions about it using the actual document — not just general knowledge.</div>
+      </div>
+    </div>
+    <div class="chat-footer">
+      <div class="chat-suggs" id="chat-suggs" style="display:none"></div>
+      <div class="chat-input-row">
+        <textarea class="chat-inp" id="chat-inp" placeholder="Ask anything about the content…" rows="1"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendChat()">&#10148;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- .app -->
+
+<script>
+// ── Config ──────────────────────────────────────────────────
+// Default to the same origin that served the page.
+// Optional override: ?api=http://localhost:8001
+const apiOverride = new URLSearchParams(window.location.search).get('api');
+const API = apiOverride || window.location.origin;
+
+// ── State ───────────────────────────────────────────────────
+let state = {
+  sessionId: null,
+  contentType: 'pdf',
+  selectedFile: null,
+  studyGuide: null,
+  quiz: [],
+  resources: [],
+  currentQ: 0,
+  score: 0,
+  answered: false,
+  chatHistory: [],
+  analyzed: false,
+};
+
+// ── Navigation ──────────────────────────────────────────────
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('page-' + btn.dataset.page).classList.add('active');
+  });
+});
+
+function goPage(name) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+}
+
+// ── Type selector ────────────────────────────────────────────
+document.querySelectorAll('.type-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.contentType = btn.dataset.type;
+    const urlLabels = { pdf:'Or paste a PDF URL', video:'YouTube or video URL', audio:'Audio file URL', image:'Image URL', zip:'ZIP file URL', article:'Article URL', topic:'Topic to learn about' };
+    const uploadLabels = { pdf:'Upload PDF', video:'Upload video file', audio:'Upload audio file', image:'Upload image file', zip:'Upload ZIP archive', article:'', topic:'' };
+    document.getElementById('url-label').textContent = urlLabels[state.contentType];
+    document.getElementById('upload-label').textContent = uploadLabels[state.contentType] || 'Upload file';
+    document.getElementById('upload-zone-wrap').style.display = ['pdf','video','audio','image','zip'].includes(state.contentType) ? 'block' : 'none';
+  });
+});
+
+// ── File handling ────────────────────────────────────────────
+function handleFileSelect(input) {
+  if (input.files[0]) setFile(input.files[0]);
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+}
+function setFile(file) {
+  state.selectedFile = file;
+  document.getElementById('upload-text').innerHTML = `
+    <div style="font-size:24px;margin-bottom:6px">✅</div>
+    <div style="color:var(--text)">${file.name}</div>
+    <div style="font-size:11px;margin-top:4px;color:var(--muted)">${(file.size/1024/1024).toFixed(2)} MB</div>`;
+}
+
+// ── Example chips ────────────────────────────────────────────
+function quickTopic(text) {
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.toggle('active', b.dataset.type === 'topic'));
+  state.contentType = 'topic';
+  document.getElementById('url-inp').value = text;
+  document.getElementById('upload-zone-wrap').style.display = 'none';
+}
+
+// ── Status helpers ───────────────────────────────────────────
+function setStatus(html, spinning = true) {
+  document.getElementById('status-area').style.display = 'block';
+  document.getElementById('status-spinner').style.display = spinning ? 'block' : 'none';
+  document.getElementById('status-text').innerHTML = html;
+}
+function clearStatus() { document.getElementById('status-area').style.display = 'none'; }
+
+// ── MAIN INGEST ──────────────────────────────────────────────
+async function startIngest() {
+  const url = document.getElementById('url-inp').value.trim();
+  if (!url && !state.selectedFile) {
+    alert('Please enter a URL / topic or upload a file.');
+    return;
+  }
+
+  document.getElementById('analyze-btn').disabled = true;
+  setStatus('<strong>Uploading and processing…</strong> This may take 30–60 seconds.');
+
+  try {
+    let data;
+
+    if (state.selectedFile) {
+      setStatus('<strong>Parsing file…</strong> Extracting text and building chunks.');
+      const form = new FormData();
+      form.append('file', state.selectedFile);
+      form.append('content_type', state.contentType);
+      const res = await fetch(`${API}/api/ingest/file`, { method: 'POST', body: form });
+      if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+      data = await res.json();
+    } else {
+      setStatus('<strong>Fetching content…</strong> Retrieving and parsing source.');
+      const res = await fetch(`${API}/api/ingest/url`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, content_type: state.contentType }),
+      });
+      if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+      data = await res.json();
+    }
+
+    state.sessionId   = data.session_id;
+    state.studyGuide  = data.study_guide;
+    state.quiz        = data.quiz;
+    state.resources   = data.resources;
+    state.currentQ    = 0;
+    state.score       = 0;
+    state.answered    = false;
+    state.chatHistory = [];
+    state.analyzed    = true;
+
+    setStatus(`<strong style="color:var(--green)">✓ Done!</strong> ${data.chunk_count} chunks indexed · ${data.quiz.length} quiz questions ready.`, false);
+
+    buildResults();
+    buildQuiz();
+    initChat();
+
+    setTimeout(() => { clearStatus(); document.getElementById('analyze-btn').disabled = false; goPage('results'); }, 1200);
+
+  } catch (err) {
+    setStatus(`<strong style="color:var(--red)">Error:</strong> ${err.message}`, false);
+    document.getElementById('analyze-btn').disabled = false;
+  }
+}
+
+// ── BUILD RESULTS PAGE ───────────────────────────────────────
+function buildResults() {
+  const sg = state.studyGuide;
+  const typeCls = { video:'badge-video', article:'badge-article', course:'badge-course' };
+
+  document.getElementById('results-inner').innerHTML = `
+    <div class="results-wrap">
+      <div class="sidebar">
+        <div>
+          <div class="sidebar-title">Core Topics</div>
+          <div class="topic-list">
+            ${(sg.topics||[]).map((t,i)=>`<div class="topic-item ${i===0?'active':''}"
+              onclick="this.closest('.topic-list').querySelectorAll('.topic-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">
+              <div class="topic-dot"></div>${t}</div>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="sidebar-title">Further Learning</div>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">
+            ${(state.resources||[]).map(r=>`<div class="res-card">
+              <div class="res-title">${r.title}</div>
+              <div class="res-meta">
+                <span class="badge ${typeCls[r.type]||'badge-article'}">${r.type}</span>
+                ${r.description}
+              </div>
+              <a href="${r.url}" target="_blank" style="font-size:11px;color:var(--accent2);text-decoration:none">Open →</a>
+            </div>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="main-content">
+        <div>
+          <div style="font-family:var(--fd);font-size:26px;font-weight:700;letter-spacing:-.5px">${sg.title||'Study Guide'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">${state.quiz.length} quiz questions · ${document.getElementById('url-inp').value||state.selectedFile?.name||''}</div>
+        </div>
+        <div class="content-section">
+          <div class="sec-header"><span>📋</span><span class="sec-title">Summary</span></div>
+          <div class="sec-body"><div class="summary-text">${sg.summary||''}</div></div>
+        </div>
+        <div class="content-section">
+          <div class="sec-header"><span>🔑</span><span class="sec-title">Key Concepts</span></div>
+          <div class="sec-body">
+            <div class="key-points">
+              ${(sg.keyPoints||[]).map((p,i)=>`<div class="key-point"><div class="kp-num">${i+1}</div><div class="kp-text">${p}</div></div>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="content-section">
+          <div class="sec-header"><span>🧪</span><span class="sec-title">Test your knowledge</span></div>
+          <div class="sec-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+            <div style="color:var(--muted)">${state.quiz.length} questions · immediate feedback · detailed explanations</div>
+            <button class="btn" onclick="goPage('quiz')">Start Quiz →</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── BUILD QUIZ PAGE ──────────────────────────────────────────
+function buildQuiz() {
+  state.currentQ = 0; state.score = 0; state.answered = false;
+  const total = state.quiz.length;
+
+  document.getElementById('quiz-inner').innerHTML = `
+    <div class="quiz-wrap">
+      <div class="quiz-header">
+        <div>
+          <div style="font-family:var(--fd);font-size:20px;font-weight:500">Knowledge Check</div>
+          <div id="q-num" style="font-size:12px;color:var(--muted)">Question 1 of ${total}</div>
+        </div>
+        <div class="score-badge" id="q-score">Score: 0 / ${total}</div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="q-prog" style="width:${100/total}%"></div></div>
+      <div id="q-area"></div>
+      <div class="quiz-results" id="quiz-results">
+        <div class="score-ring"><div class="score-num" id="final-pct">0%</div><div style="font-size:12px;color:var(--muted)">score</div></div>
+        <div style="font-family:var(--fd);font-size:22px;font-weight:500" id="result-msg">Well done!</div>
+        <div style="color:var(--muted);font-size:14px;max-width:360px" id="result-sub"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button class="btn-ghost" onclick="retakeQuiz()">Retake quiz</button>
+          <button class="btn" onclick="quizToChat()">Discuss with AI →</button>
+        </div>
+      </div>
+    </div>`;
+  renderQ();
+}
+
+function renderQ() {
+  const q = state.quiz[state.currentQ];
+  if (!q) return;
+  state.answered = false;
+  const letters = ['A','B','C','D'];
+  const total = state.quiz.length;
+  document.getElementById('q-num').textContent = `Question ${state.currentQ+1} of ${total}`;
+  document.getElementById('q-score').textContent = `Score: ${state.score} / ${total}`;
+  document.getElementById('q-prog').style.width = `${((state.currentQ+1)/total)*100}%`;
+
+  document.getElementById('q-area').innerHTML = `
+    <div class="quiz-card">
+      <div class="quiz-q">${q.question}</div>
+      <div class="options" id="opts">
+        ${q.options.map((o,i)=>`<button class="opt" onclick="pickOpt(${i})" id="opt${i}">
+          <div class="opt-letter">${letters[i]}</div><span>${o}</span>
+        </button>`).join('')}
+      </div>
+      <div class="feedback-box" id="fb"><span id="fb-icon" style="font-size:16px;flex-shrink:0"></span><div id="fb-text"></div></div>
+      <div class="quiz-actions">
+        <button class="btn-ghost" id="skip-btn" onclick="nextQ()">Skip</button>
+        <button class="btn" id="next-btn" style="display:none" onclick="nextQ()">Next →</button>
+      </div>
+    </div>`;
+}
+
+async function pickOpt(idx) {
+  if (state.answered) return;
+  state.answered = true;
+
+  // Disable all options
+  document.querySelectorAll('.opt').forEach(b => b.classList.add('disabled'));
+
+  try {
+    // Ask backend to evaluate (returns correct index + explanation)
+    const res = await fetch(`${API}/api/quiz/evaluate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: state.sessionId, question_index: state.currentQ, selected_option: idx }),
+    });
+    const data = await res.json();
+
+    if (data.is_correct) state.score++;
+
+    // Color options
+    document.getElementById(`opt${data.correct_index}`).classList.add('correct');
+    if (!data.is_correct) document.getElementById(`opt${idx}`).classList.add('wrong');
+
+    // Feedback
+    const fb = document.getElementById('fb');
+    fb.className = `feedback-box show ${data.is_correct ? 'ok' : 'bad'}`;
+    document.getElementById('fb-icon').textContent = data.is_correct ? '✓' : '✗';
+    document.getElementById('fb-text').innerHTML = `<strong>${data.is_correct ? 'Correct!' : 'Incorrect.'}</strong> ${data.explanation}`;
+
+    document.getElementById('skip-btn').style.display = 'none';
+    const nb = document.getElementById('next-btn');
+    nb.style.display = 'block';
+    nb.textContent = state.currentQ < state.quiz.length - 1 ? 'Next →' : 'See Results →';
+
+    document.getElementById('q-score').textContent = `Score: ${state.score} / ${state.quiz.length}`;
+
+  } catch(e) {
+    // Fallback: evaluate client-side using local quiz data
+    const q = state.quiz[state.currentQ];
+    const isCorrect = idx === q.correct;
+    if (isCorrect) state.score++;
+    document.getElementById(`opt${q.correct}`).classList.add('correct');
+    if (!isCorrect) document.getElementById(`opt${idx}`).classList.add('wrong');
+    const fb = document.getElementById('fb');
+    fb.className = `feedback-box show ${isCorrect ? 'ok' : 'bad'}`;
+    document.getElementById('fb-icon').textContent = isCorrect ? '✓' : '✗';
+    document.getElementById('fb-text').innerHTML = `<strong>${isCorrect ? 'Correct!' : 'Incorrect.'}</strong> ${q.explanation}`;
+    document.getElementById('skip-btn').style.display = 'none';
+    const nb = document.getElementById('next-btn');
+    nb.style.display = 'block';
+    nb.textContent = state.currentQ < state.quiz.length - 1 ? 'Next →' : 'See Results →';
+    document.getElementById('q-score').textContent = `Score: ${state.score} / ${state.quiz.length}`;
+  }
+}
+
+function nextQ() {
+  state.currentQ++;
+  if (state.currentQ >= state.quiz.length) showQuizResults();
+  else renderQ();
+}
+
+function showQuizResults() {
+  document.getElementById('q-area').style.display = 'none';
+  const pct = Math.round((state.score / state.quiz.length) * 100);
+  document.getElementById('quiz-results').classList.add('show');
+  document.getElementById('final-pct').textContent = pct + '%';
+  const [msg, sub] = pct >= 80
+    ? ['Excellent!', 'Strong understanding of the material.']
+    : pct >= 60
+    ? ['Good effort!', 'Review the explanations and try again.']
+    : ['Keep going!', 'Read through the summary again — you\'ve got this.'];
+  document.getElementById('result-msg').textContent = msg;
+  document.getElementById('result-sub').textContent = sub;
+}
+
+function retakeQuiz() {
+  state.score = 0; state.currentQ = 0;
+  document.getElementById('quiz-results').classList.remove('show');
+  document.getElementById('q-area').style.display = '';
+  renderQ();
+}
+
+function quizToChat() {
+  const pct = Math.round((state.score / state.quiz.length) * 100);
+  goPage('chat');
+  addMsg('ai', `You scored ${pct}% (${state.score}/${state.quiz.length}). ${pct >= 80 ? 'Great work!' : "Let's review together."} What would you like to go over?`);
+}
+
+// ── CHAT ────────────────────────────────────────────────────
+function initChat() {
+  const sg = state.studyGuide;
+  state.chatHistory = [];
+
+  document.getElementById('chat-msgs').innerHTML = `
+    <div class="chat-msg ai">
+      <div class="avatar ai">LL</div>
+      <div class="bubble">I've finished reading <strong>${sg.title}</strong>. My answers are grounded in the actual content — ask me anything!</div>
+    </div>`;
+
+  const suggsEl = document.getElementById('chat-suggs');
+  suggsEl.style.display = 'flex';
+  suggsEl.innerHTML = [
+    'Explain the most important concept',
+    'Give me a real-world example',
+    'What are the hardest parts to understand?',
+    `How does ${sg.topics?.[1] || 'this'} relate to ${sg.topics?.[0] || 'the main topic'}?`,
+  ].map(s => `<span class="sugg" onclick="sendSugg('${s}')">${s}</span>`).join('');
+}
+
+function sendSugg(text) { document.getElementById('chat-inp').value = text; sendChat(); }
+
+function addMsg(role, text) {
+  const el = document.createElement('div');
+  el.className = `chat-msg ${role}`;
+  el.innerHTML = `<div class="avatar ${role === 'ai' ? 'ai' : 'me'}">${role === 'ai' ? 'LL' : 'Me'}</div>
+    <div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  document.getElementById('chat-msgs').appendChild(el);
+  document.getElementById('chat-msgs').scrollTop = 99999;
+}
+
+function addThinking() {
+  const el = document.createElement('div');
+  el.className = 'chat-msg ai'; el.id = 'thinking';
+  el.innerHTML = `<div class="avatar ai">LL</div><div class="bubble"><div class="dots"><span></span><span></span><span></span></div></div>`;
+  document.getElementById('chat-msgs').appendChild(el);
+  document.getElementById('chat-msgs').scrollTop = 99999;
+}
+
+async function sendChat() {
+  const inp = document.getElementById('chat-inp');
+  const text = inp.value.trim();
+  if (!text) return;
+
+  if (!state.analyzed) {
+    addMsg('user', text); inp.value = '';
+    addMsg('ai', 'Please analyze some content first using the Ingest tab!');
+    return;
+  }
+
+  inp.value = '';
+  document.getElementById('send-btn').disabled = true;
+  document.getElementById('chat-suggs').style.display = 'none';
+  addMsg('user', text);
+  addThinking();
+
+  state.chatHistory.push({ role: 'user', content: text });
+
+  try {
+    const res = await fetch(`${API}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session_id: state.sessionId,
+        question: text,
+        history: state.chatHistory.slice(-8),
+      }),
+    });
+
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    const data = await res.json();
+
+    document.getElementById('thinking')?.remove();
+    state.chatHistory.push({ role: 'assistant', content: data.answer });
+    addMsg('ai', data.answer);
+
+  } catch (err) {
+    document.getElementById('thinking')?.remove();
+    addMsg('ai', `Sorry, something went wrong: ${err.message}`);
+  }
+
+  document.getElementById('send-btn').disabled = false;
+}
+</script>
+</body>
+</html>
