@@ -2,7 +2,7 @@
 rag.py — Ingestion + Retrieval pipeline
 Handles: PDF, URL/article, audio/video (via yt-dlp + Whisper), plain text
 Vector store: ChromaDB (local, no server needed)
-Embeddings: OpenAI text-embedding-3-small  (or local sentence-transformers as fallback)
+Embeddings: local sentence-transformers
 """
 import os, re, hashlib
 from pathlib import Path
@@ -12,27 +12,11 @@ import chromadb
 from chromadb.config import Settings
 
 # ── Embedding backend ──────────────────────────────────────────
-# Priority: OpenAI → sentence-transformers (local fallback)
-_OPENAI_KEY = os.getenv("OPENAI_API_KEY", "")
-_USE_OPENAI_EMBED = bool(_OPENAI_KEY)
+from sentence_transformers import SentenceTransformer as _ST
+_st_model = _ST("all-MiniLM-L6-v2")
 
-if _USE_OPENAI_EMBED:
-    from openai import OpenAI as _OAI
-    _oai = _OAI(api_key=_OPENAI_KEY)
-
-    def _embed(texts: List[str]) -> List[List[float]]:
-        resp = _oai.embeddings.create(
-            model="text-embedding-3-small",
-            input=texts,
-        )
-        return [d.embedding for d in resp.data]
-else:
-    # Local fallback — no API key required
-    from sentence_transformers import SentenceTransformer as _ST
-    _st_model = _ST("all-MiniLM-L6-v2")
-
-    def _embed(texts: List[str]) -> List[List[float]]:
-        return _st_model.encode(texts, show_progress_bar=False).tolist()
+def _embed(texts: List[str]) -> List[List[float]]:
+    return _st_model.encode(texts, show_progress_bar=False).tolist()
 
 
 # ── ChromaDB setup ─────────────────────────────────────────────
@@ -262,14 +246,7 @@ def _whisper_transcribe(audio_path: str) -> str:
         result = model.transcribe(audio_path)
         return result["text"]
     except ImportError:
-        # Fallback to OpenAI Whisper API
-        if not _OPENAI_KEY:
-            raise RuntimeError(
-                "Audio transcription requires either the 'openai-whisper' package "
-                "(pip install openai-whisper) or an OPENAI_API_KEY."
-            )
-        from openai import OpenAI
-        client = OpenAI(api_key=_OPENAI_KEY)
-        with open(audio_path, "rb") as f:
-            resp = client.audio.transcriptions.create(model="whisper-1", file=f)
-        return resp.text
+        raise RuntimeError(
+            "Audio transcription requires the 'openai-whisper' package. "
+            "Install: pip install openai-whisper"
+        )

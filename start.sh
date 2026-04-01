@@ -35,7 +35,7 @@ if [ ! -f .env ]; then
   if [ -f .env.example ]; then
     cp .env.example .env
     echo -e "${YELLOW}⚠  Created .env from .env.example"
-    echo -e "   Please edit backend/.env and add your ANTHROPIC_API_KEY${NC}"
+    echo -e "   Please edit backend/.env and add your GEMINI_API_KEY${NC}"
     echo ""
   fi
 fi
@@ -46,9 +46,9 @@ if [ -f .env ]; then
 fi
 
 # ── Check API key ─────────────────────────────
-if [ -z "$ANTHROPIC_API_KEY" ] || [ "$ANTHROPIC_API_KEY" = "sk-ant-..." ]; then
-  echo -e "${RED}✗ ANTHROPIC_API_KEY not set in backend/.env${NC}"
-  echo "  Get your key at: https://console.anthropic.com"
+if [ -z "$GEMINI_API_KEY" ] || [ "$GEMINI_API_KEY" = "AIza..." ]; then
+  echo -e "${RED}✗ GEMINI_API_KEY not set in backend/.env${NC}"
+  echo "  Get your key from Google AI Studio / Gemini API"
   exit 1
 fi
 
@@ -89,9 +89,7 @@ required_modules=(
   uvicorn
   multipart
   pydantic
-  anthropic
   chromadb
-  openai
   requests
   bs4
   lxml
@@ -110,9 +108,7 @@ mods = [
     "uvicorn",
     "multipart",
     "pydantic",
-    "anthropic",
     "chromadb",
-    "openai",
     "requests",
     "bs4",
     "lxml",
@@ -162,7 +158,7 @@ if [ -n "$missing_required" ] || [ -n "$missing_optional" ]; then
 
   if [ -n "$missing_required" ]; then
     echo "Installing required Python packages…"
-    pip_install -q fastapi uvicorn python-multipart pydantic anthropic chromadb openai \
+    pip_install -q fastapi uvicorn python-multipart pydantic chromadb \
       requests beautifulsoup4 lxml sentence-transformers python-dotenv
   else
     echo "Required Python packages already installed."

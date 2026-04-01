@@ -7,17 +7,10 @@ uvicorn[standard]==0.30.1
 python-multipart==0.0.9          # file uploads
 pydantic==2.7.1
 
-# ── LLM ────────────────────────────────────────────────────────
-anthropic>=0.28.0
-
 # ── Vector store ───────────────────────────────────────────────
 chromadb==0.5.3
 
-# ── Embeddings (choose one) ─────────────────────────────────────
-# Option A: OpenAI embeddings (requires OPENAI_API_KEY)
-openai>=1.30.0
-
-# Option B: local embeddings fallback (no API key needed)
+# ── Embeddings ──────────────────────────────────────────────────
 sentence-transformers==3.0.0
 
 # ── PDF parsing ─────────────────────────────────────────────────

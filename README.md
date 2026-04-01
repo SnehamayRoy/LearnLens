@@ -14,7 +14,7 @@ FastAPI Backend
       │
       ├── Ingestion Pipeline
       │     ├── PDF     → PyMuPDF
-      │     ├── Image   → Claude vision text extraction
+      │     ├── Image   → Gemini vision text extraction
       │     ├── ZIP     → supported files extracted and merged
       │     ├── URL     → BeautifulSoup
       │     ├── Video   → yt-dlp + Whisper
@@ -22,10 +22,10 @@ FastAPI Backend
       │
       ├── RAG Pipeline
       │     ├── Chunker       (500-token sliding window)
-      │     ├── Embedder      (try OpenAI first, then sentence-transformers fallback)
+      │     ├── Embedder      (local sentence-transformers)
       │     └── Vector Store  (ChromaDB, local persistent)
       │
-      └── LLM Layer (Claude Sonnet)
+      └── LLM Layer (Gemini)
             ├── Study guide generator
             ├── Quiz generator
             ├── RAG-grounded chat
@@ -37,7 +37,7 @@ FastAPI Backend
 ## Quick Start
 
 ### 1. Get your API key
-Sign up at https://console.anthropic.com and copy your `ANTHROPIC_API_KEY`.
+Create a Gemini API key and copy your `GEMINI_API_KEY`.
 
 ### 2. Run the start script
 ```bash
@@ -66,12 +66,10 @@ bash start.sh
 
 ### 3. Edit backend/.env
 ```env
-ANTHROPIC_API_KEY=sk-ant-YOUR_KEY_HERE
+GEMINI_API_KEY=AIza-YOUR_KEY_HERE
 
-# Optional — LearnLens tries OpenAI embeddings first.
-# If OpenAI is unavailable, quota-limited, or omitted, it falls back
-# to local sentence-transformers embeddings automatically.
-OPENAI_API_KEY=sk-YOUR_OPENAI_KEY
+# Optional model override
+GEMINI_MODEL=gemini-2.0-flash
 
 # Optional — real web search for resource recommendations
 TAVILY_API_KEY=tvly-YOUR_TAVILY_KEY
@@ -198,7 +196,6 @@ curl -X POST http://localhost:8000/api/ingest/url \
 ### 7. What to do if something fails
 
 - If the browser shows `Failed to fetch`, make sure you opened the frontend from the same port as the backend
-- If you get an OpenAI quota error, remove `OPENAI_API_KEY` and rely on local embedding fallback
 - If startup fails on a missing package, install the dependency and rerun
 
 ---
@@ -213,7 +210,7 @@ learnlens/
 └── backend/
     ├── main.py                 ← FastAPI app + routes
     ├── rag.py                  ← ingestion, chunking, embedding, retrieval
-    ├── llm.py                  ← all Claude API calls
+    ├── llm.py                  ← all Gemini API calls
     ├── requirements.txt
     ├── .env.example
     └── .chromadb/              ← auto-created, vector store data
@@ -240,23 +237,19 @@ learnlens/
 |------|-------------|
 | **PDF** | PyMuPDF extracts text page by page |
 | **PDF URL** | Downloads the PDF and parses it like an uploaded PDF |
-| **Image** | Claude vision extracts visible educational text and labels |
+| **Image** | Gemini vision extracts visible educational text and labels |
 | **ZIP archive** | Extracts supported text-bearing files such as TXT, MD, HTML, JSON, CSV, and PDF |
 | **Article / URL** | BeautifulSoup scrapes main content |
 | **YouTube / Video** | yt-dlp downloads audio → Whisper transcribes |
 | **Audio file** | Whisper transcribes locally |
-| **Topic** | Claude generates content from knowledge (no URL needed) |
+| **Topic** | Gemini generates content from knowledge (no URL needed) |
 
 ---
 
 ## Embedding Options
 
-LearnLens uses this embedding order:
-
-1. Try OpenAI `text-embedding-3-small` if `OPENAI_API_KEY` is present.
-2. If OpenAI is missing, fails, or quota-limited, fall back to local `sentence-transformers` (`all-MiniLM-L6-v2`).
-
-This keeps the app usable even when OpenAI embeddings are unavailable.
+LearnLens uses local `sentence-transformers` (`all-MiniLM-L6-v2`) for embeddings.
+Gemini is used for study generation, quiz generation, chat, and image understanding.
 
 ---
 
@@ -286,9 +279,8 @@ Replace the in-memory `sessions` dict in `main.py` with a Redis client for multi
 
 - Python 3.9+
 - 2 GB RAM (4 GB recommended for local Whisper)
-- Anthropic API key (required)
-- OpenAI API key (optional, tried first for embeddings)
-- sentence-transformers available locally if you want fallback embeddings without OpenAI
+- Gemini API key (required)
+- sentence-transformers available locally for embeddings
 
 ---
 
@@ -297,4 +289,4 @@ Replace the in-memory `sessions` dict in `main.py` with a Redis client for multi
 - Sessions are in-memory — restart clears all data
 - ChromaDB persists to `.chromadb/` on disk between restarts
 - The frontend uses the same origin as the served page, with optional `?api=http://host:port` override
-- For deployment: set `ANTHROPIC_API_KEY` as an environment variable and run behind nginx/gunicorn
+- For deployment: set `GEMINI_API_KEY` as an environment variable and run behind nginx/gunicorn
